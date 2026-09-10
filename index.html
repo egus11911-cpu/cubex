@@ -22,6 +22,17 @@
       </button>
     </header>
 
+    <div id="mode-toggle">
+      <button class="mode-btn active" id="mode-play-btn" data-mode="play">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9h.01M15 9h.01M8 15c1 1.2 2.4 2 4 2s3-.8 4-2"/></svg>
+        <span>놀이 모드</span>
+      </button>
+      <button class="mode-btn" id="mode-timeattack-btn" data-mode="timeattack">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6M12 2v3"/></svg>
+        <span>타임어택</span>
+      </button>
+    </div>
+
     <div id="canvas-wrap"></div>
 
     <button class="roll-line roll-left" id="roll-ccw-btn" title="화면 반시계방향 회전 (Shift+Space)"></button>
@@ -83,20 +94,39 @@
     <div id="menu-overlay">
       <div class="menu-card">
         <div class="menu-title" id="menu-title">CUBEX</div>
-        <div class="menu-sub" id="menu-sub">모드를 고르고 시작하세요</div>
+        <div class="menu-sub" id="menu-sub">준비되면 시작하세요</div>
 
         <div class="menu-settings" id="menu-settings">
           <div class="menu-settings-inner">
-            <div class="menu-settings-label">모드 선택</div>
-            <div id="mode-toggle">
-              <button class="mode-btn active" id="mode-play-btn" data-mode="play">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9h.01M15 9h.01M8 15c1 1.2 2.4 2 4 2s3-.8 4-2"/></svg>
-                <span>놀이 모드</span>
-              </button>
-              <button class="mode-btn" id="mode-timeattack-btn" data-mode="timeattack">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6M12 2v3"/></svg>
-                <span>타임어택</span>
-              </button>
+            <div class="settings-row">
+              <span class="settings-label">이동 횟수 표시</span>
+              <label class="switch">
+                <input type="checkbox" id="toggle-moves" checked>
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <span class="settings-label">타이머 표시</span>
+              <label class="switch">
+                <input type="checkbox" id="toggle-timer" checked>
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <span class="settings-label">다크 모드</span>
+              <label class="switch">
+                <input type="checkbox" id="toggle-dark">
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row settings-row-colors">
+              <span class="settings-label">큐브 색상</span>
+              <div class="palette-swatches" id="palette-swatches">
+                <button class="palette-swatch active" data-palette="classic" title="클래식" style="--c1:#e03e2f;--c2:#2ecc71;--c3:#f1c40f;"></button>
+                <button class="palette-swatch" data-palette="pastel" title="파스텔" style="--c1:#ff8fa3;--c2:#b9fbc0;--c3:#fff3b0;"></button>
+                <button class="palette-swatch" data-palette="neon" title="네온" style="--c1:#ff2d78;--c2:#2dffb0;--c3:#ffe62d;"></button>
+                <button class="palette-swatch" data-palette="ocean" title="오션" style="--c1:#2d6cff;--c2:#2de0ff;--c3:#e8f6ff;"></button>
+              </div>
             </div>
           </div>
         </div>

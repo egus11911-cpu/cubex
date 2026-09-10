@@ -135,17 +135,20 @@
   const cubeGroup = new THREE.Group();
   scene.add(cubeGroup);
 
-  function makeMaterials(x, y, z){
-    const c = [
-      x ===  1 ? COLORS.right : COLORS.inner,
-      x === -1 ? COLORS.left  : COLORS.inner,
-      y ===  1 ? COLORS.up    : COLORS.inner,
-      y === -1 ? COLORS.down  : COLORS.inner,
-      z ===  1 ? COLORS.front : COLORS.inner,
-      z === -1 ? COLORS.back  : COLORS.inner,
+  function faceRoles(x, y, z){
+    return [
+      x ===  1 ? 'right' : 'inner',
+      x === -1 ? 'left'  : 'inner',
+      y ===  1 ? 'up'    : 'inner',
+      y === -1 ? 'down'  : 'inner',
+      z ===  1 ? 'front' : 'inner',
+      z === -1 ? 'back'  : 'inner',
     ];
-    return c.map(hex => new THREE.MeshStandardMaterial({
-      color: hex,
+  }
+
+  function makeMaterials(roles){
+    return roles.map(role => new THREE.MeshStandardMaterial({
+      color: COLORS[role],
       roughness: 0.35,
       metalness: 0.05,
       emissive: 0xff7a3d, // 회전 시 발광 이펙트용 색상 (평소엔 emissiveIntensity 0으로 안 보임)
@@ -153,24 +156,154 @@
     }));
   }
 
+  // 타임어택 모드: 실제 네온 사인처럼, 큐비 모서리마다 빛나는 유리 튜브를
+  // 붙인다. 조명의 영향을 받지 않는 재질(MeshBasicMaterial)이라 반사나
+  // 하이라이트가 전혀 생기지 않고, 항상 스스로 빛나는 것처럼 보인다.
+  function computeEdgeTransforms(size){
+    const half = size / 2;
+    const corners = [
+      [-half,-half,-half], [half,-half,-half], [half,half,-half], [-half,half,-half],
+      [-half,-half, half], [half,-half, half], [half,half, half], [-half,half, half],
+    ].map(p => new THREE.Vector3(...p));
+    const edgeIdx = [
+      [0,1],[1,2],[2,3],[3,0],
+      [4,5],[5,6],[6,7],[7,4],
+      [0,4],[1,5],[2,6],[3,7],
+    ];
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    const edges = edgeIdx.map(([a, b]) => {
+      const pa = corners[a], pb = corners[b];
+      const dir = pb.clone().sub(pa).normalize();
+      return {
+        position: pa.clone().add(pb).multiplyScalar(0.5),
+        quaternion: new THREE.Quaternion().setFromUnitVectors(yAxis, dir),
+      };
+    });
+    return { edges, corners };
+  }
+  const { edges: EDGE_TRANSFORMS, corners: CORNER_POSITIONS } = computeEdgeTransforms(CUBIE_SIZE);
+
+  // 네온 색: 핫핑크 → 일렉트릭 블루로 이어지는 그라데이션 (큐브 대각선 방향 기준)
+  const NEON_PINK = 0xff2d95;
+  const NEON_BLUE = 0x00d4ff;
+
+  // core: 밝고 색이 또렷한 심 / glow1~3: 반지름을 촘촘한 간격으로 늘려가며
+  // 불투명도를 조금씩 낮춰서, 계단처럼 끊기지 않고 부드럽게 번지도록 한다.
+  // radialSegments도 늘려서(10 → 24) 각지지 않고 매끈한 원통이 되도록 함.
+  // 모서리(edge)뿐 아니라 각 모서리가 만나는 꼭짓점(corner)에도 같은 굵기의
+  // 구슬을 붙여서, 이어지는 부분이 각지지 않고 둥글게 연결되도록 한다.
+  const NEON_SEGMENTS = 24;
+  const NEON_RADII = { core: 0.045, glow1: 0.07, glow2: 0.10, glow3: 0.14 };
+  const neonCoreGeo  = new THREE.CylinderGeometry(NEON_RADII.core,  NEON_RADII.core,  CUBIE_SIZE, NEON_SEGMENTS, 1, true);
+  const neonGlow1Geo = new THREE.CylinderGeometry(NEON_RADII.glow1, NEON_RADII.glow1, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
+  const neonGlow2Geo = new THREE.CylinderGeometry(NEON_RADII.glow2, NEON_RADII.glow2, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
+  const neonGlow3Geo = new THREE.CylinderGeometry(NEON_RADII.glow3, NEON_RADII.glow3, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
+  const neonCoreBallGeo  = new THREE.SphereGeometry(NEON_RADII.core,  10, 8);
+  const neonGlow1BallGeo = new THREE.SphereGeometry(NEON_RADII.glow1, 10, 8);
+  const neonGlow2BallGeo = new THREE.SphereGeometry(NEON_RADII.glow2, 10, 8);
+  const neonGlow3BallGeo = new THREE.SphereGeometry(NEON_RADII.glow3, 10, 8);
+
+  // 발광 강도 애니메이션(맥동)을 한 번에 걸 수 있도록, 큐비마다 새로 만든
+  // 글로우 재질들을 종류별로 모아둔다.
+  const neonGlow1Materials = [];
+  const neonGlow2Materials = [];
+  const neonGlow3Materials = [];
+  const neonEdgesList = []; // 각 큐비에 붙는 네온 조각(모서리+꼭짓점 x 코어/글로우 4겹)
+  let cubeNeonActive = false;
+
+  function makeNeonMaterialSet(color){
+    const coreColor = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).getHex();
+    const core = new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 0.95, toneMapped: false });
+    const glow1 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const glow2 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const glow3 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    neonGlow1Materials.push(glow1);
+    neonGlow2Materials.push(glow2);
+    neonGlow3Materials.push(glow3);
+    return { core, glow1, glow2, glow3 };
+  }
+
+  function addNeonEdges(mesh, x, y, z){
+    // 큐브 대각선(-1,-1,-1 ~ 1,1,1) 방향을 따라 0~1로 정규화한 값을 그라데이션 위치로 사용
+    const t = (x + y + z + 3) / 6;
+    const color = new THREE.Color(NEON_PINK).lerp(new THREE.Color(NEON_BLUE), t).getHex();
+    const mats = makeNeonMaterialSet(color);
+
+    [
+      [neonCoreGeo,  neonCoreBallGeo,  mats.core],
+      [neonGlow1Geo, neonGlow1BallGeo, mats.glow1],
+      [neonGlow2Geo, neonGlow2BallGeo, mats.glow2],
+      [neonGlow3Geo, neonGlow3BallGeo, mats.glow3],
+    ].forEach(([cylGeo, ballGeo, mat]) => {
+      EDGE_TRANSFORMS.forEach(tr => {
+        const rod = new THREE.Mesh(cylGeo, mat);
+        rod.position.copy(tr.position);
+        rod.quaternion.copy(tr.quaternion);
+        rod.visible = cubeNeonActive;
+        mesh.add(rod); // 큐비의 자식으로 붙여서 회전/이동을 자동으로 따라가게 함
+        neonEdgesList.push(rod);
+      });
+      CORNER_POSITIONS.forEach(cp => {
+        const ball = new THREE.Mesh(ballGeo, mat);
+        ball.position.copy(cp);
+        ball.visible = cubeNeonActive;
+        mesh.add(ball); // 모서리 이음매를 둥글게 메워주는 꼭짓점 구슬
+        neonEdgesList.push(ball);
+      });
+    });
+  }
+
+  function applyCubeNeon(active){
+    cubeNeonActive = active;
+    neonEdgesList.forEach(e => { e.visible = active; });
+  }
+
   function buildCube(){
     cubies.splice(0).forEach(c => cubeGroup.remove(c));
+    neonEdgesList.length = 0;
+    neonGlow1Materials.length = 0;
+    neonGlow2Materials.length = 0;
+    neonGlow3Materials.length = 0;
     const geometry = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
     for(let x=-1; x<=1; x++){
       for(let y=-1; y<=1; y++){
         for(let z=-1; z<=1; z++){
-          const mats = makeMaterials(x, y, z);
+          const roles = faceRoles(x, y, z);
+          const mats = makeMaterials(roles);
           const mesh = new THREE.Mesh(geometry, mats);
           mesh.position.set(x * SPACING, y * SPACING, z * SPACING);
           mesh.userData.gridPos = new THREE.Vector3(x, y, z);
           mesh.userData.rotMat = new THREE.Matrix4().identity();
+          mesh.userData.faceRoles = roles;
           cubeGroup.add(mesh);
           cubies.push(mesh);
+          addNeonEdges(mesh, x, y, z);
         }
       }
     }
   }
   buildCube();
+
+  const PALETTES = {
+    classic: { right: 0xe03e2f, left: 0xf78104, up: 0xffffff, down: 0xf1c40f, front: 0x2ecc71, back: 0x3498db },
+    pastel:  { right: 0xff8fa3, left: 0xffd6a5, up: 0xfdfdfd, down: 0xfff3b0, front: 0xb9fbc0, back: 0xa0c4ff },
+    neon:    { right: 0xff2d78, left: 0xff9f0a, up: 0xf5f5f5, down: 0xffe62d, front: 0x2dffb0, back: 0x2de0ff },
+    ocean:   { right: 0x2d6cff, left: 0x2de0ff, up: 0xe8f6ff, down: 0x9be8ff, front: 0x1fb6a4, back: 0x0a2f66 },
+  };
+
+  function applyPalette(key){
+    const palette = PALETTES[key];
+    if(!palette) return;
+    Object.assign(COLORS, palette);
+    cubies.forEach(c => {
+      c.userData.faceRoles.forEach((role, i) => {
+        c.material[i].color.setHex(COLORS[role]);
+      });
+    });
+    document.querySelectorAll('.palette-swatch').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.palette === key);
+    });
+  }
 
   function elemRotMatrix(axis, dir){
     const m = new THREE.Matrix4();
@@ -580,10 +713,11 @@
       return;
     }
     const key = e.key.toLowerCase();
-    if(key === 'w') orbitUp(1);
-    else if(key === 's') orbitUp(-1);
-    else if(key === 'd') orbitSide(1);
-    else if(key === 'a') orbitSide(-1);
+    if(key === 'w' || e.key === 'ArrowUp') orbitUp(1);
+    else if(key === 's' || e.key === 'ArrowDown') orbitUp(-1);
+    else if(key === 'd' || e.key === 'ArrowRight') orbitSide(1);
+    else if(key === 'a' || e.key === 'ArrowLeft') orbitSide(-1);
+    if(e.key.startsWith('Arrow')) e.preventDefault(); // 화살표 키의 페이지 스크롤 방지
   });
 
   let moveCount = 0;
@@ -734,7 +868,7 @@
       primaryBtn.textContent = '계속하기';
     } else {
       titleEl.textContent = 'CUBEX';
-      subEl.textContent = '모드를 고르고 시작하세요';
+      subEl.textContent = '준비되면 시작하세요';
       primaryBtn.textContent = '게임 시작';
     }
     document.getElementById('menu-overlay').dataset.context = context;
@@ -751,6 +885,7 @@
     document.body.classList.toggle('mode-play', mode === 'play');
     document.getElementById('mode-play-btn').classList.toggle('active', mode === 'play');
     document.getElementById('mode-timeattack-btn').classList.toggle('active', mode === 'timeattack');
+    applyCubeNeon(mode === 'timeattack');
     scrambleCube();
   }
 
@@ -781,6 +916,21 @@
   document.getElementById('menu-settings-btn').addEventListener('click', () => {
     document.getElementById('menu-settings').classList.toggle('open');
   });
+
+  document.getElementById('toggle-moves').addEventListener('change', (e) => {
+    document.body.classList.toggle('hide-moves', !e.target.checked);
+  });
+  document.getElementById('toggle-timer').addEventListener('change', (e) => {
+    document.body.classList.toggle('hide-timer', !e.target.checked);
+  });
+  document.getElementById('toggle-dark').addEventListener('change', (e) => {
+    document.body.classList.toggle('dark-theme', e.target.checked);
+  });
+  document.getElementById('palette-swatches').addEventListener('click', (e) => {
+    const btn = e.target.closest('.palette-swatch');
+    if(btn) applyPalette(btn.dataset.palette);
+  });
+
   document.getElementById('win-again-btn').addEventListener('click', () => {
     document.getElementById('win-overlay').classList.remove('show');
     scrambleCube();
@@ -788,11 +938,20 @@
 
   function loop(){
     requestAnimationFrame(loop);
+    if(cubeNeonActive){
+      const pulse = Math.sin(performance.now() * 0.0025);
+      const g1 = 0.36 + pulse * 0.09;
+      const g2 = 0.19 + (pulse * 0.5 + 0.5) * 0.09;
+      const g3 = 0.09 + (pulse * 0.5 + 0.5) * 0.06;
+      neonGlow1Materials.forEach(m => { m.opacity = g1; });
+      neonGlow2Materials.forEach(m => { m.opacity = g2; });
+      neonGlow3Materials.forEach(m => { m.opacity = g3; });
+    }
     renderer.render(scene, camera);
   }
   loop();
 
   document.getElementById('moves-value').textContent = '0';
   updateTimerDisplay();
-  openMenu('start'); // 처음엔 자동으로 섞지 않고, "게임 시작"을 누를 때까지 시작 메뉴를 보여준다
+  setTimeout(scrambleCube, 400); // 처음 실행할 때는 오프닝 메뉴 없이 바로 섞어서 시작한다
 })();

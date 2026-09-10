@@ -21,7 +21,27 @@
   --font-mono: 'JetBrains Mono', monospace;
 }
 
-/* ---- 타임어택 모드: 긴장감 있는 다크 + 네온 톤 ---- */
+/* ---- 다크 모드: 설정에서 독립적으로 켤 수 있는, 타임어택보다 아주 살짝 연한 톤 ---- */
+body.dark-theme{
+  --bg: #16191f;
+  --panel: #1c2029;
+  --panel-2: #232833;
+  --border: #323947;
+  --text: #f2f1ec;
+  --muted: #8a8f9c;
+  --accent: #ff5d2e;
+  --accent2: #2fe6d9;
+  --blob1: rgba(255,93,46,0.22);
+  --blob2: rgba(47,230,217,0.18);
+  --dot-color: rgba(255,255,255,0.06);
+  --badge-bg: rgba(28,32,41,0.75);
+  --win-bg: rgba(22,25,31,0.82);
+  --panel-alpha: rgba(28,32,41,0.4);
+  /* --value-glow는 일부러 지정하지 않는다: 놀이 모드에서 다크 모드를 켜도
+     기록 숫자의 네온 발광은 타임어택 전용으로 남겨둔다 (:root의 none 유지) */
+}
+
+/* ---- 타임어택 모드: 원래의 긴장감 있는 다크 + 네온 톤 (다크 모드보다 우선 적용) ---- */
 body.mode-timeattack{
   --bg: #0f1115;
   --panel: #171a21;
@@ -41,6 +61,13 @@ body.mode-timeattack{
 }
 
 *{ box-sizing: border-box; }
+
+/* 모바일에서 버튼을 빠르게 연타할 때 브라우저가 이중탭 확대(zoom)로
+   오인하는 문제를 막는다. viewport meta의 user-scalable=no만으로는
+   일부 브라우저(특히 최신 iOS Safari)에서 막히지 않는 경우가 있다. */
+button, .roll-line{
+  touch-action: manipulation;
+}
 
 html, body{
   margin: 0;
@@ -241,12 +268,18 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
 
 /* ---------- 모드 전환 토글 ---------- */
 #mode-toggle{
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
   display: flex;
   gap: 4px;
-  background: var(--panel-2);
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 4px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.06);
 }
 
 .mode-btn{
@@ -288,8 +321,8 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
   top: 50%;
   transform: translateY(-50%);
   z-index: 10;
-  width: 56px;
-  height: 220px;
+  width: 130px;
+  height: clamp(220px, 65vh, 520px);
   background: transparent;
   border: none;
   padding: 0;
@@ -297,6 +330,7 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: manipulation;
 }
 .roll-line::before{
   content: "";
@@ -310,11 +344,11 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
 }
 .roll-line:hover::before{ background: rgba(255,255,255,0.65); width: 7px; }
 .roll-line:active::before{ background: rgba(255,255,255,0.85); }
-.roll-left{ left: 0; }
-.roll-right{ right: 0; }
+.roll-left{ left: 0; justify-content: flex-start; }
+.roll-right{ right: 0; justify-content: flex-end; }
 
 @media (max-width: 640px){
-  .roll-line{ width: 46px; height: 170px; }
+  .roll-line{ width: 100px; height: clamp(180px, 55vh, 380px); }
 }
 
 #bottom-bar{
@@ -381,12 +415,25 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
 .readout.moves .value{ color: var(--accent); }
 .readout.best .value{ color: var(--accent); font-size: 18px; }
 
+/* 놀이 모드 + 다크 모드: 타임어택의 네온 컬러/발광과 확실히 다른,
+   차분한 흑백 톤으로 표시한다 (사용자가 준 예시 이미지의 "다른 디자인" 요청) */
+body.dark-theme.mode-play .readout .value,
+body.dark-theme.mode-play .readout.moves .value,
+body.dark-theme.mode-play .readout.best .value{
+  color: var(--text);
+  text-shadow: none;
+}
+body.dark-theme.mode-play .readout::after{
+  background: linear-gradient(90deg, transparent, var(--muted), transparent);
+}
+
 /* Best 기록은 타임어택 모드에서만 노출 */
 .readout.best{ display: none; }
 body.mode-timeattack .readout.best{ display: block; }
 
-/* 놀이 모드에서는 타이머를 숨긴다 (부담 없이 즐기는 모드이므로) */
-body.mode-play .readout.timer{ display: none; }
+/* 타이머 / 이동횟수 표시는 설정에서 개별적으로 끄고 켤 수 있다 */
+body.hide-timer .readout.timer{ display: none; }
+body.hide-moves .readout.moves{ display: none; }
 
 /* ---------- 임팩트: 이동할 때마다 카운터가 살짝 튕기는 효과 ---------- */
 .readout.pulse{
@@ -465,7 +512,8 @@ button.ctrl svg{ width: 15px; height: 15px; }
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 36px 40px;
-  min-width: 280px;
+  min-width: 300px;
+  max-width: 90vw;
   box-shadow: 0 10px 40px rgba(0,0,0,0.12);
   transform: translateY(14px) scale(0.94);
   transition: transform 0.4s cubic-bezier(.34,1.56,.64,1);
@@ -492,7 +540,7 @@ button.ctrl svg{ width: 15px; height: 15px; }
   width: 100%;
   transition: grid-template-rows 0.3s ease, opacity 0.25s ease;
 }
-.menu-settings-inner{ overflow: hidden; min-height: 0; display: flex; flex-direction: column; align-items: center; }
+.menu-settings-inner{ overflow: hidden; min-height: 0; display: flex; flex-direction: column; align-items: stretch; width: 100%; }
 .menu-settings.open{
   grid-template-rows: 1fr;
   opacity: 1;
@@ -506,6 +554,78 @@ button.ctrl svg{ width: 15px; height: 15px; }
   text-transform: uppercase;
   margin-bottom: 8px;
 }
+
+/* ---------- 설정 항목 (표시 여부 스위치, 큐브 색상) ---------- */
+.settings-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-row:last-child{ border-bottom: none; }
+.settings-row-colors{ align-items: center; }
+
+.settings-label{
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.switch{
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.switch input{
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.switch-slider{
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.switch-slider::before{
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  transition: transform 0.2s ease;
+}
+.switch input:checked + .switch-slider{ background: var(--accent); }
+.switch input:checked + .switch-slider::before{ transform: translateX(18px); }
+
+.palette-swatches{
+  display: flex;
+  gap: 8px;
+}
+.palette-swatch{
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  padding: 0;
+  background: conic-gradient(var(--c1) 0deg 120deg, var(--c2) 120deg 240deg, var(--c3) 240deg 360deg);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.palette-swatch:hover{ transform: scale(1.1); }
+.palette-swatch.active{ border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 
 .menu-primary-btn{ width: 100%; justify-content: center; margin-top: 10px; }
 .menu-settings-btn{ width: 100%; justify-content: center; }
