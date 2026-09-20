@@ -21,26 +21,6 @@
   --font-mono: 'JetBrains Mono', monospace;
 }
 
-/* ---- 다크 모드: 설정에서 독립적으로 켤 수 있는, 타임어택보다 아주 살짝 연한 톤 ---- */
-body.dark-theme{
-  --bg: #16191f;
-  --panel: #1c2029;
-  --panel-2: #232833;
-  --border: #323947;
-  --text: #f2f1ec;
-  --muted: #8a8f9c;
-  --accent: #ff5d2e;
-  --accent2: #2fe6d9;
-  --blob1: rgba(255,93,46,0.22);
-  --blob2: rgba(47,230,217,0.18);
-  --dot-color: rgba(255,255,255,0.06);
-  --badge-bg: rgba(28,32,41,0.75);
-  --win-bg: rgba(22,25,31,0.82);
-  --panel-alpha: rgba(28,32,41,0.4);
-  /* --value-glow는 일부러 지정하지 않는다: 놀이 모드에서 다크 모드를 켜도
-     기록 숫자의 네온 발광은 타임어택 전용으로 남겨둔다 (:root의 none 유지) */
-}
-
 /* ---- 타임어택 모드: 원래의 긴장감 있는 다크 + 네온 톤 (다크 모드보다 우선 적용) ---- */
 body.mode-timeattack{
   --bg: #0f1115;
@@ -135,7 +115,6 @@ body::after{
   background-size: 28px 28px;
   z-index: 0;
   pointer-events: none;
-  transition: background-image 0.4s ease;
 }
 
 header{
@@ -179,7 +158,7 @@ header{
   cursor: pointer;
   backdrop-filter: blur(6px);
   box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-  transition: background 0.3s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  transition: background 0.3s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, box-shadow 0.2s ease;
 }
 .icon-btn svg{ width: 17px; height: 17px; }
 .icon-btn:hover{ border-color: var(--accent); color: var(--accent); }
@@ -348,7 +327,7 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
 .roll-right{ right: 0; justify-content: flex-end; }
 
 @media (max-width: 640px){
-  .roll-line{ width: 100px; height: clamp(180px, 55vh, 380px); }
+  .roll-line{ width: 44px; height: clamp(160px, 46vh, 340px); }
 }
 
 #bottom-bar{
@@ -414,18 +393,6 @@ body.show-help .tip-edge{ transform: translateY(-50%) translateX(0); }
 }
 .readout.moves .value{ color: var(--accent); }
 .readout.best .value{ color: var(--accent); font-size: 18px; }
-
-/* 놀이 모드 + 다크 모드: 타임어택의 네온 컬러/발광과 확실히 다른,
-   차분한 흑백 톤으로 표시한다 (사용자가 준 예시 이미지의 "다른 디자인" 요청) */
-body.dark-theme.mode-play .readout .value,
-body.dark-theme.mode-play .readout.moves .value,
-body.dark-theme.mode-play .readout.best .value{
-  color: var(--text);
-  text-shadow: none;
-}
-body.dark-theme.mode-play .readout::after{
-  background: linear-gradient(90deg, transparent, var(--muted), transparent);
-}
 
 /* Best 기록은 타임어택 모드에서만 노출 */
 .readout.best{ display: none; }
@@ -565,7 +532,6 @@ button.ctrl svg{ width: 15px; height: 15px; }
   border-bottom: 1px solid var(--border);
 }
 .settings-row:last-child{ border-bottom: none; }
-.settings-row-colors{ align-items: center; }
 
 .settings-label{
   font-family: var(--font-body);
@@ -609,23 +575,6 @@ button.ctrl svg{ width: 15px; height: 15px; }
 }
 .switch input:checked + .switch-slider{ background: var(--accent); }
 .switch input:checked + .switch-slider::before{ transform: translateX(18px); }
-
-.palette-swatches{
-  display: flex;
-  gap: 8px;
-}
-.palette-swatch{
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  cursor: pointer;
-  padding: 0;
-  background: conic-gradient(var(--c1) 0deg 120deg, var(--c2) 120deg 240deg, var(--c3) 240deg 360deg);
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-.palette-swatch:hover{ transform: scale(1.1); }
-.palette-swatch.active{ border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 
 .menu-primary-btn{ width: 100%; justify-content: center; margin-top: 10px; }
 .menu-settings-btn{ width: 100%; justify-content: center; }
@@ -704,7 +653,7 @@ button.ctrl svg{ width: 15px; height: 15px; }
 }
 
 @media (max-width: 640px){
-  #bottom-bar{ left: 14px; right: 14px; bottom: 14px; gap: 10px; }
+  #bottom-bar{ left: 14px; right: 14px; bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px)); gap: 10px; }
   .readout{ min-width: 78px; padding: 8px 10px; }
   .readout .value{ font-size: 16px; }
   .readout.best .value{ font-size: 14px; }
@@ -724,6 +673,7 @@ button.ctrl svg{ width: 15px; height: 15px; }
     flex-direction: column;
     align-items: center;
     gap: 8px;
+    bottom: max(46px, calc(env(safe-area-inset-bottom) + 36px));
   }
   #console{ align-items: center; }
   #controls{ width: 100%; max-width: 280px; }

@@ -192,65 +192,87 @@
   // radialSegments도 늘려서(10 → 24) 각지지 않고 매끈한 원통이 되도록 함.
   // 모서리(edge)뿐 아니라 각 모서리가 만나는 꼭짓점(corner)에도 같은 굵기의
   // 구슬을 붙여서, 이어지는 부분이 각지지 않고 둥글게 연결되도록 한다.
+  // 레이어를 3겹 → 5겹(코어+글로우4겹)으로 늘리고, 반지름 간격을 뒤로 갈수록
+  // 점점 더 크게 벌려서(선형이 아니라 가속되는 간격) 실제 빛 번짐처럼 중심은
+  // 또렷하고 바깥으로 갈수록 빠르게 옅어지며 부드럽게 퍼지도록 했다.
   const NEON_SEGMENTS = 24;
-  const NEON_RADII = { core: 0.045, glow1: 0.07, glow2: 0.10, glow3: 0.14 };
+  const NEON_RADII = { core: 0.04, glow1: 0.062, glow2: 0.095, glow3: 0.15, glow4: 0.24 };
   const neonCoreGeo  = new THREE.CylinderGeometry(NEON_RADII.core,  NEON_RADII.core,  CUBIE_SIZE, NEON_SEGMENTS, 1, true);
   const neonGlow1Geo = new THREE.CylinderGeometry(NEON_RADII.glow1, NEON_RADII.glow1, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
   const neonGlow2Geo = new THREE.CylinderGeometry(NEON_RADII.glow2, NEON_RADII.glow2, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
   const neonGlow3Geo = new THREE.CylinderGeometry(NEON_RADII.glow3, NEON_RADII.glow3, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
+  const neonGlow4Geo = new THREE.CylinderGeometry(NEON_RADII.glow4, NEON_RADII.glow4, CUBIE_SIZE, NEON_SEGMENTS, 1, true);
   const neonCoreBallGeo  = new THREE.SphereGeometry(NEON_RADII.core,  10, 8);
   const neonGlow1BallGeo = new THREE.SphereGeometry(NEON_RADII.glow1, 10, 8);
   const neonGlow2BallGeo = new THREE.SphereGeometry(NEON_RADII.glow2, 10, 8);
   const neonGlow3BallGeo = new THREE.SphereGeometry(NEON_RADII.glow3, 10, 8);
+  const neonGlow4BallGeo = new THREE.SphereGeometry(NEON_RADII.glow4, 10, 8);
 
-  // 발광 강도 애니메이션(맥동)을 한 번에 걸 수 있도록, 큐비마다 새로 만든
+  // 발광 강도 애니메이션(맥동)을 한 번에 걸 수 있도록, 조각마다 새로 만든
   // 글로우 재질들을 종류별로 모아둔다.
   const neonGlow1Materials = [];
   const neonGlow2Materials = [];
   const neonGlow3Materials = [];
-  const neonEdgesList = []; // 각 큐비에 붙는 네온 조각(모서리+꼭짓점 x 코어/글로우 4겹)
+  const neonGlow4Materials = [];
+  const neonEdgesList = []; // 각 큐비에 붙는 네온 조각(모서리+꼭짓점 x 코어/글로우 5겹)
   let cubeNeonActive = false;
 
+  // 색을 더 진하고 또렷하게: 코어는 거의 순백에 가깝게(실제 네온관은 방전
+  // 중심부가 하얗게 타는 것처럼 보인다) 하고, 글로우 레이어들의 불투명도는
+  // 바깥으로 갈수록 지수적으로 낮아지도록 곡선을 더 급하게 줬다.
   function makeNeonMaterialSet(color){
-    const coreColor = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).getHex();
-    const core = new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 0.95, toneMapped: false });
-    const glow1 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const glow2 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const glow3 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    // 코어는 일반 블렌딩(불투명)으로 남겨서, 밝은 큐브 면 위에서도 흐려지지
+    // 않고 또렷한 유리관 심지처럼 보이게 한다. 번짐은 바깥 글로우 레이어들만
+    // additive로 겹쳐 표현한다.
+    const coreColor = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55).getHex();
+    const core = new THREE.MeshBasicMaterial({ color: coreColor, transparent: true, opacity: 1, toneMapped: false });
+    const glow1 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.70, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const glow2 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.40, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const glow3 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const glow4 = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     neonGlow1Materials.push(glow1);
     neonGlow2Materials.push(glow2);
     neonGlow3Materials.push(glow3);
-    return { core, glow1, glow2, glow3 };
+    neonGlow4Materials.push(glow4);
+    return { core, glow1, glow2, glow3, glow4 };
+  }
+
+  // 그라데이션 위치(0~1)를 "그 조각의 실제 월드 좌표"를 큐브 대각선에 투영해서
+  // 구한다. 예전에는 큐비 하나 단위(27단계)로만 색이 바뀌어서 계단처럼
+  // 뚝뚝 끊겨 보였는데(="픽셀이 보인다"), 조각(모서리/꼭짓점) 하나하나의
+  // 실제 위치를 기준으로 삼으면 훨씬 더 곱고 자연스럽게 이어진다.
+  const NEON_DIAGONAL = new THREE.Vector3(1, 1, 1).normalize();
+  const NEON_MAX_PROJ = (SPACING + CUBIE_SIZE / 2) * Math.sqrt(3);
+  function neonGradientColor(worldPos){
+    const proj = worldPos.dot(NEON_DIAGONAL);
+    const t = THREE.MathUtils.clamp((proj + NEON_MAX_PROJ) / (2 * NEON_MAX_PROJ), 0, 1);
+    return new THREE.Color(NEON_PINK).lerp(new THREE.Color(NEON_BLUE), t).getHex();
   }
 
   function addNeonEdges(mesh, x, y, z){
-    // 큐브 대각선(-1,-1,-1 ~ 1,1,1) 방향을 따라 0~1로 정규화한 값을 그라데이션 위치로 사용
-    const t = (x + y + z + 3) / 6;
-    const color = new THREE.Color(NEON_PINK).lerp(new THREE.Color(NEON_BLUE), t).getHex();
-    const mats = makeNeonMaterialSet(color);
+    const cubiePos = new THREE.Vector3(x * SPACING, y * SPACING, z * SPACING);
 
-    [
-      [neonCoreGeo,  neonCoreBallGeo,  mats.core],
-      [neonGlow1Geo, neonGlow1BallGeo, mats.glow1],
-      [neonGlow2Geo, neonGlow2BallGeo, mats.glow2],
-      [neonGlow3Geo, neonGlow3BallGeo, mats.glow3],
-    ].forEach(([cylGeo, ballGeo, mat]) => {
-      EDGE_TRANSFORMS.forEach(tr => {
-        const rod = new THREE.Mesh(cylGeo, mat);
-        rod.position.copy(tr.position);
-        rod.quaternion.copy(tr.quaternion);
-        rod.visible = cubeNeonActive;
-        mesh.add(rod); // 큐비의 자식으로 붙여서 회전/이동을 자동으로 따라가게 함
-        neonEdgesList.push(rod);
+    function placePiece(localPos, quat){
+      const color = neonGradientColor(cubiePos.clone().add(localPos));
+      const mats = makeNeonMaterialSet(color);
+      [
+        [neonCoreGeo,  neonCoreBallGeo,  mats.core],
+        [neonGlow1Geo, neonGlow1BallGeo, mats.glow1],
+        [neonGlow2Geo, neonGlow2BallGeo, mats.glow2],
+        [neonGlow3Geo, neonGlow3BallGeo, mats.glow3],
+        [neonGlow4Geo, neonGlow4BallGeo, mats.glow4],
+      ].forEach(([cyl, ball, mat]) => {
+        const obj = new THREE.Mesh(quat ? cyl : ball, mat);
+        obj.position.copy(localPos);
+        if(quat) obj.quaternion.copy(quat);
+        obj.visible = cubeNeonActive;
+        mesh.add(obj); // 큐비의 자식으로 붙여서 회전/이동을 자동으로 따라가게 함
+        neonEdgesList.push(obj);
       });
-      CORNER_POSITIONS.forEach(cp => {
-        const ball = new THREE.Mesh(ballGeo, mat);
-        ball.position.copy(cp);
-        ball.visible = cubeNeonActive;
-        mesh.add(ball); // 모서리 이음매를 둥글게 메워주는 꼭짓점 구슬
-        neonEdgesList.push(ball);
-      });
-    });
+    }
+
+    EDGE_TRANSFORMS.forEach(tr => placePiece(tr.position, tr.quaternion));
+    CORNER_POSITIONS.forEach(cp => placePiece(cp, null)); // 모서리 이음매를 둥글게 메워주는 꼭짓점 구슬
   }
 
   function applyCubeNeon(active){
@@ -264,6 +286,7 @@
     neonGlow1Materials.length = 0;
     neonGlow2Materials.length = 0;
     neonGlow3Materials.length = 0;
+    neonGlow4Materials.length = 0;
     const geometry = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
     for(let x=-1; x<=1; x++){
       for(let y=-1; y<=1; y++){
@@ -283,27 +306,6 @@
     }
   }
   buildCube();
-
-  const PALETTES = {
-    classic: { right: 0xe03e2f, left: 0xf78104, up: 0xffffff, down: 0xf1c40f, front: 0x2ecc71, back: 0x3498db },
-    pastel:  { right: 0xff8fa3, left: 0xffd6a5, up: 0xfdfdfd, down: 0xfff3b0, front: 0xb9fbc0, back: 0xa0c4ff },
-    neon:    { right: 0xff2d78, left: 0xff9f0a, up: 0xf5f5f5, down: 0xffe62d, front: 0x2dffb0, back: 0x2de0ff },
-    ocean:   { right: 0x2d6cff, left: 0x2de0ff, up: 0xe8f6ff, down: 0x9be8ff, front: 0x1fb6a4, back: 0x0a2f66 },
-  };
-
-  function applyPalette(key){
-    const palette = PALETTES[key];
-    if(!palette) return;
-    Object.assign(COLORS, palette);
-    cubies.forEach(c => {
-      c.userData.faceRoles.forEach((role, i) => {
-        c.material[i].color.setHex(COLORS[role]);
-      });
-    });
-    document.querySelectorAll('.palette-swatch').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.palette === key);
-    });
-  }
 
   function elemRotMatrix(axis, dir){
     const m = new THREE.Matrix4();
@@ -885,7 +887,7 @@
     document.body.classList.toggle('mode-play', mode === 'play');
     document.getElementById('mode-play-btn').classList.toggle('active', mode === 'play');
     document.getElementById('mode-timeattack-btn').classList.toggle('active', mode === 'timeattack');
-    applyCubeNeon(mode === 'timeattack');
+    applyCubeNeon(false); // 네온 모서리 효과 비활성화(사용자 요청으로 제거)
     scrambleCube();
   }
 
@@ -923,13 +925,6 @@
   document.getElementById('toggle-timer').addEventListener('change', (e) => {
     document.body.classList.toggle('hide-timer', !e.target.checked);
   });
-  document.getElementById('toggle-dark').addEventListener('change', (e) => {
-    document.body.classList.toggle('dark-theme', e.target.checked);
-  });
-  document.getElementById('palette-swatches').addEventListener('click', (e) => {
-    const btn = e.target.closest('.palette-swatch');
-    if(btn) applyPalette(btn.dataset.palette);
-  });
 
   document.getElementById('win-again-btn').addEventListener('click', () => {
     document.getElementById('win-overlay').classList.remove('show');
@@ -939,13 +934,20 @@
   function loop(){
     requestAnimationFrame(loop);
     if(cubeNeonActive){
-      const pulse = Math.sin(performance.now() * 0.0025);
-      const g1 = 0.36 + pulse * 0.09;
-      const g2 = 0.19 + (pulse * 0.5 + 0.5) * 0.09;
-      const g3 = 0.09 + (pulse * 0.5 + 0.5) * 0.06;
+      // 빠른 맥동(코어에 가까운 레이어)과, 그보다 느리고 폭넓은 "숨쉬기"
+      // 맥동(가장 바깥 후광 레이어)을 겹쳐서, 실제 네온관의 미세한 떨림처럼
+      // 한 가지 리듬으로만 반짝이지 않게 했다.
+      const t = performance.now();
+      const pulse = Math.sin(t * 0.0025);
+      const breathe = Math.sin(t * 0.0009);
+      const g1 = 0.62 + pulse * 0.12;
+      const g2 = 0.34 + (pulse * 0.5 + 0.5) * 0.14;
+      const g3 = 0.15 + (breathe * 0.5 + 0.5) * 0.09;
+      const g4 = 0.045 + (breathe * 0.5 + 0.5) * 0.05;
       neonGlow1Materials.forEach(m => { m.opacity = g1; });
       neonGlow2Materials.forEach(m => { m.opacity = g2; });
       neonGlow3Materials.forEach(m => { m.opacity = g3; });
+      neonGlow4Materials.forEach(m => { m.opacity = g4; });
     }
     renderer.render(scene, camera);
   }
