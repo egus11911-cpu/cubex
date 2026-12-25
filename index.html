@@ -1,140 +1,156 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta charset="UTF-8">
 <title>CUBEX</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta name="claude:search" content="CUBEX 3×3 큐브 게임. 놀이 모드와 타임어택, 여섯 가지 테마, 배경음악과 효과음, 처음 맞추는 방법 안내.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f8f4ec">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a2724'/%3E%3Cg fill='%23fbf8f0'%3E%3Crect x='4' y='4' width='7' height='7' rx='1.6'/%3E%3Crect x='12.5' y='4' width='7' height='7' rx='1.6' fill='%23f4c430'/%3E%3Crect x='21' y='4' width='7' height='7' rx='1.6'/%3E%3Crect x='4' y='12.5' width='7' height='7' rx='1.6' fill='%233d9c5d'/%3E%3Crect x='12.5' y='12.5' width='7' height='7' rx='1.6' fill='%23c8481f'/%3E%3Crect x='21' y='12.5' width='7' height='7' rx='1.6' fill='%232e76b5'/%3E%3Crect x='4' y='21' width='7' height='7' rx='1.6'/%3E%3Crect x='12.5' y='21' width='7' height='7' rx='1.6' fill='%23ef8a26'/%3E%3Crect x='21' y='21' width='7' height='7' rx='1.6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/panels.css">
 </head>
-<body class="mode-play">
-  <div id="app">
-    <header>
-      <div class="brand">
-        <div class="mark">CUBEX<span>.</span></div>
-        <button class="icon-btn help-btn" id="help-btn" title="게임 설명">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17h.01"/></svg>
-        </button>
-      </div>
-      <button class="icon-btn" id="pause-btn" title="일시정지">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="4" x2="8" y2="20"/><line x1="16" y1="4" x2="16" y2="20"/></svg>
-      </button>
-    </header>
+<body class="mode-play loading">
 
-    <div id="mode-toggle">
-      <button class="mode-btn active" id="mode-play-btn" data-mode="play">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9h.01M15 9h.01M8 15c1 1.2 2.4 2 4 2s3-.8 4-2"/></svg>
-        <span>놀이 모드</span>
-      </button>
-      <button class="mode-btn" id="mode-timeattack-btn" data-mode="timeattack">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6M12 2v3"/></svg>
-        <span>타임어택</span>
-      </button>
-    </div>
+<div id="scenery" aria-hidden="true">
+  <div id="air"></div>
+  <i class="fog"></i><i class="fog"></i>
+</div>
+<div id="canvas-wrap"></div>
 
-    <div id="canvas-wrap"></div>
+<main id="app">
+  <div class="mark">CUBEX<span>.</span></div>
 
-    <button class="roll-line roll-left" id="roll-ccw-btn" title="화면 반시계방향 회전 (Shift+Space)"></button>
-    <button class="roll-line roll-right" id="roll-cw-btn" title="화면 시계방향 회전 (Space)"></button>
-
-    <div id="help-overlay">
-      <div class="help-tip tip-face">
-        <svg class="tip-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        <div class="tip-text">큐브 면을 드래그하면<br>그 층이 돌아가요</div>
-      </div>
-      <div class="help-tip tip-free">
-        <svg class="tip-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        <div class="tip-text">빈 곳을 드래그하면<br>시점이 자유롭게 돌아가요</div>
-      </div>
-      <div class="help-tip tip-edge">
-        <svg class="tip-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        <div class="tip-text">가장자리 선을 누르면<br>화면이 90˚ 굴러요</div>
-      </div>
-      <div class="help-tip tip-scramble">
-        <svg class="tip-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        <div class="tip-text">섞기로 시작해서<br>실행취소로 되돌려요</div>
-      </div>
-    </div>
-
-    <div id="bottom-bar">
-      <div id="console">
-        <div class="readout timer">
-          <div class="label">Time</div>
-          <div class="value" id="timer-value">00:00.0</div>
-        </div>
-        <div class="console-row">
-          <div class="readout best">
-            <div class="label">Best</div>
-            <div class="value" id="best-value">--:--.-</div>
-          </div>
-          <div class="readout moves">
-            <div class="label">Moves</div>
-            <div class="value" id="moves-value">0</div>
-          </div>
-        </div>
-      </div>
-
-      <div id="controls">
-        <button class="ctrl" id="undo-btn" title="실행 취소" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-          <span class="label">실행취소</span>
-        </button>
-        <button class="ctrl" id="reset-btn" title="큐브 초기화">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-          <span class="label">리셋</span>
-        </button>
-        <button class="ctrl primary" id="scramble-btn" title="큐브 섞기">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
-          <span class="label">섞기</span>
-        </button>
-      </div>
-    </div>
-
-    <div id="menu-overlay">
-      <div class="menu-card">
-        <div class="menu-title" id="menu-title">CUBEX</div>
-        <div class="menu-sub" id="menu-sub">준비되면 시작하세요</div>
-
-        <div class="menu-settings" id="menu-settings">
-          <div class="menu-settings-inner">
-            <div class="settings-row">
-              <span class="settings-label">이동 횟수 표시</span>
-              <label class="switch">
-                <input type="checkbox" id="toggle-moves" checked>
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-            <div class="settings-row">
-              <span class="settings-label">타이머 표시</span>
-              <label class="switch">
-                <input type="checkbox" id="toggle-timer" checked>
-                <span class="switch-slider"></span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <button class="ctrl primary menu-primary-btn" id="menu-primary-btn">게임 시작</button>
-        <button class="ctrl menu-settings-btn" id="menu-settings-btn">설정</button>
-      </div>
-    </div>
-
-    <div id="win-overlay">
-      <div class="win-card">
-        <div class="title">SOLVED</div>
-        <div class="sub" id="win-sub">큐브를 맞췄습니다</div>
-        <div class="win-badge" id="win-badge">🏆 신기록!</div>
-        <div class="win-stats">
-          <div><div class="n" id="win-time">00:00.0</div><div class="l">Time</div></div>
-          <div><div class="n" id="win-moves">0</div><div class="l">Moves</div></div>
-        </div>
-        <button class="ctrl primary" id="win-again-btn">다시 섞기</button>
-      </div>
-    </div>
+  <div id="mode-toggle" class="shifts" role="group" aria-label="게임 모드">
+    <button class="mode-btn active" id="mode-play-btn" aria-pressed="true">놀이</button>
+    <button class="mode-btn" id="mode-timeattack-btn" aria-pressed="false">타임어택</button>
+    <i class="mode-line"></i>
   </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="script.js"></script>
+  <div class="tools">
+    <button class="tool" id="help-btn" aria-label="게임 방법">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2-2.5 3.7"/><path d="M12 17h.01"/></svg>
+      <span>게임 방법</span>
+    </button>
+    <button class="tool" id="sound-btn" aria-pressed="false" aria-label="소리 끄기" title="소리 끄기 (M)">
+      <svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.2l4.8 4v-13l-4.8 4z"/><g class="on"><path d="M15.4 9.2a4 4 0 0 1 0 5.6"/><path d="M18 6.6a7.7 7.7 0 0 1 0 10.8"/></g><path class="off" d="m16 9.7 4.6 4.6m0-4.6L16 14.3"/></svg>
+    </button>
+    <button class="tool" id="settings-btn" aria-label="설정" title="설정">
+      <svg viewBox="0 0 24 24"><path d="M4 7.5h8.2M17.8 7.5H20M4 16.5h2.2M11.8 16.5H20"/><circle cx="15" cy="7.5" r="2.7"/><circle cx="9" cy="16.5" r="2.7"/></svg>
+    </button>
+  </div>
+
+  <section id="console" class="shifts" aria-label="이번 판">
+    <div class="readout timer"><span id="timer-value">00:00.0</span></div>
+    <div id="pace" aria-hidden="true"><i></i></div>
+    <div class="stats">
+      <span class="readout moves"><b id="moves-value">0</b>번 돌림</span>
+      <span class="readout best">최고 <b id="best-value">--:--.-</b></span>
+    </div>
+    <p id="hint" role="status"><span></span><button id="hint-action" hidden></button></p>
+  </section>
+
+  <div id="slot"></div>
+
+  <nav id="controls" class="shifts" aria-label="조작">
+    <button class="ctrl" id="undo-btn" disabled>
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>되돌리기</span>
+    </button>
+    <button class="ctrl primary" id="scramble-btn">
+      <svg viewBox="0 0 24 24"><path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8A4.7 4.7 0 0 0 17.8 17H21"/><path d="m18 14 3 3-3 3"/><path d="M3 17h3.2c1.6 0 3-.8 3.9-2.1l.4-.6M13.5 9.7l.4-.6A4.7 4.7 0 0 1 17.8 7H21"/><path d="m18 4 3 3-3 3"/></svg><span>섞기</span>
+    </button>
+    <button class="ctrl" id="reset-btn" title="다 맞춰진 큐브로 돌아가요">
+      <svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3"/><path d="M3.5 4v4.8h4.8"/></svg><span>초기화</span>
+    </button>
+    <button class="ctrl" id="pause-btn" title="일시정지 (Esc)">
+      <svg viewBox="0 0 24 24"><path class="bars" d="M8.5 5v14M15.5 5v14"/><path class="play" d="M8 5.2v13.6l11-6.8z"/></svg><span>일시정지</span>
+    </button>
+  </nav>
+
+  <button class="roll-line roll-left shifts" id="roll-ccw-btn" title="왼쪽으로 기울이기 (Shift+Space)" aria-label="왼쪽으로 기울이기"></button>
+  <button class="roll-line roll-right shifts" id="roll-cw-btn" title="오른쪽으로 기울이기 (Space)" aria-label="오른쪽으로 기울이기"></button>
+
+  <div id="menu-overlay" role="dialog" aria-labelledby="menu-title">
+    <h2 id="menu-title">일시정지</h2>
+    <p>이어서 할 때까지 색을 가려 둘게요</p>
+    <button class="ctrl primary" id="menu-primary-btn">계속하기</button>
+    <button class="ctrl" id="menu-restart-btn">새로 섞기</button>
+  </div>
+
+  <div id="win-overlay">
+    <div class="win-card" role="dialog" aria-labelledby="win-sub">
+      <div class="win-badge" id="win-badge">새 최고 기록</div>
+      <div class="win-time" id="win-time">00:00.0</div>
+      <p id="win-sub"></p>
+      <dl>
+        <div><dt>돌린 횟수</dt><dd><b id="win-moves">0</b>번</dd></div>
+        <div><dt>최고 기록</dt><dd id="win-best">00:00.0</dd></div>
+        <div id="win-average-box"><dt>최근 평균</dt><dd id="win-average">00:00.0</dd></div>
+      </dl>
+      <button class="ctrl primary" id="win-again-btn">다시 섞기</button>
+    </div>
+  </div>
+</main>
+
+<div id="scrim"></div>
+
+<aside class="sheet asleep" id="settings-sheet" role="dialog" aria-labelledby="settings-title" data-preview>
+  <header><h2 id="settings-title" tabindex="-1">설정</h2><button class="tool close" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div class="sheet-body">
+    <section>
+      <h3>테마</h3>
+      <div id="theme-grid" role="radiogroup" aria-label="테마"></div>
+    </section>
+    <section>
+      <h3>소리</h3>
+      <label class="row"><span>소리 켜기</span><input type="checkbox" class="switch" id="toggle-sound" role="switch"></label>
+      <label class="row"><span>배경음악</span><input type="range" id="music-range" min="0" max="100" step="5"><output for="music-range"></output></label>
+      <label class="row"><span>효과음</span><input type="range" id="sfx-range" min="0" max="100" step="5"><output for="sfx-range"></output></label>
+      <label class="row" id="haptic-row" hidden><span>돌릴 때 진동</span><input type="checkbox" class="switch" id="toggle-haptic" role="switch"></label>
+    </section>
+    <section>
+      <h3>화면과 기록</h3>
+      <label class="row"><span>시간 보기</span><input type="checkbox" class="switch" id="toggle-timer" role="switch"></label>
+      <label class="row"><span>돌린 횟수 보기</span><input type="checkbox" class="switch" id="toggle-moves" role="switch"></label>
+      <div class="row" id="record-row"><span>타임어택 최고 기록 <b id="record-value"></b></span><button class="text-btn" id="record-clear">지우기</button></div>
+    </section>
+    <details class="credits">
+      <summary>음악과 글꼴</summary>
+      <p>배경음악 「느린 오후」와 「남은 시간」은 이 게임을 위해 만든 곡이에요.</p>
+      <p>피아노 소리는 Alexander Holm이 녹음한 Salamander Grand Piano V3(CC BY 3.0), 나머지 악기는 S. Christian Collins의 MuseScore_General 사운드폰트(MIT)를 썼어요. 효과음은 게임이 그 자리에서 만들어 내요.</p>
+      <p>글꼴은 Pretendard를 줄여 이름을 바꾼 것과 Space Grotesk이고(SIL OFL 1.1), 입체 화면은 three.js(MIT)로 그려요.</p>
+    </details>
+  </div>
+</aside>
+
+<aside class="sheet asleep" id="guide-sheet" role="dialog" aria-labelledby="guide-title">
+  <header><h2 id="guide-title" tabindex="-1">게임 방법</h2><button class="tool close" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div class="tabs" role="tablist" aria-label="게임 방법">
+    <button role="tab" id="tab-play" aria-controls="page-play" aria-selected="true">조작</button>
+    <button role="tab" id="tab-modes" aria-controls="page-modes" aria-selected="false" tabindex="-1">모드</button>
+    <button role="tab" id="tab-solve" aria-controls="page-solve" aria-selected="false" tabindex="-1">맞추는 법</button>
+  </div>
+  <div class="sheet-body" id="guide-body"></div>
+</aside>
+
+<div id="fallback" hidden><p>이 브라우저에서는 입체 화면을 열 수 없어요.<br>브라우저를 최신 버전으로 바꾸거나, 설정에서 하드웨어 가속을 켜 주세요.</p></div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/base.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/model.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/light.js"></script>
+<script src="js/skin.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/backdrop.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/minicube.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>
